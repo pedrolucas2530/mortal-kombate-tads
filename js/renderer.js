@@ -337,32 +337,141 @@
       }
     }
 
+    _drawPixelDigit(ctx, digit, x, y, scale, topColor, mainColor, shadowColor) {
+      const GLYPHS = {
+        "0": ["01110", "11011", "11011", "11011", "11011", "11011", "01110"],
+        "1": ["00110", "01110", "00110", "00110", "00110", "00110", "01111"],
+        "2": ["01110", "11011", "00011", "00110", "01100", "11000", "11111"],
+        "3": ["11110", "00011", "00011", "01110", "00011", "00011", "11110"],
+        "4": ["00110", "01110", "11010", "11010", "11111", "00010", "00010"],
+        "5": ["11111", "11000", "11110", "00011", "00011", "11011", "01110"],
+        "6": ["01110", "11000", "11110", "11011", "11011", "11011", "01110"],
+        "7": ["11111", "00011", "00110", "00110", "01100", "01100", "01100"],
+        "8": ["01110", "11011", "11011", "01110", "11011", "11011", "01110"],
+        "9": ["01110", "11011", "11011", "01111", "00011", "00011", "01110"]
+      };
+      const rows = GLYPHS[digit];
+      if (!rows) {
+        return;
+      }
+      // Sombra pixelada escura (+scale em X e Y)
+      ctx.fillStyle = shadowColor;
+      for (let r = 0; r < rows.length; r++) {
+        for (let c = 0; c < rows[r].length; c++) {
+          if (rows[r][c] === "1") {
+            ctx.fillRect(x + c * scale + scale, y + r * scale + scale, scale, scale);
+          }
+        }
+      }
+      // Corpo do dígito com brilho superior em 2 tons
+      for (let r = 0; r < rows.length; r++) {
+        ctx.fillStyle = r < 2 ? topColor : mainColor;
+        for (let c = 0; c < rows[r].length; c++) {
+          if (rows[r][c] === "1") {
+            ctx.fillRect(x + c * scale, y + r * scale, scale, scale);
+          }
+        }
+      }
+    }
+
     _drawRoundTimer(ctx) {
       if (this._roundTimer === null) {
         return;
       }
-      const cx = this.world.VIEW_W * 0.5;
-      const boxW = 46;
-      const boxH = 26;
-      const x = Math.round(cx - boxW * 0.5);
-      const y = 12;
+      const p = 2; // Unidade de pixel-art (mesma escala 2x da HUD)
+      const cx = Math.round(this.world.VIEW_W * 0.5);
+      const w = 52; // 26 * 2px
+      const h = 32; // 16 * 2px
+      const x = Math.round(cx - w * 0.5);
+      const y = 14;
       const lowTime = this._roundTimer <= 10;
       const pulse = lowTime && Math.floor(this._animClock * 6) % 2 === 0;
       const text = String(this._roundTimer).padStart(2, "0");
 
+      const outline = "#141013";
+      const frameHi = lowTime && pulse ? "#ffb38a" : "#b89b86";
+      const frameMid = lowTime && pulse ? "#9c4333" : "#7d6556";
+      const frameSide = lowTime && pulse ? "#7a3024" : "#6b5649";
+      const frameDark = lowTime && pulse ? "#4f1a14" : "#42332a";
+      const innerBg = lowTime && pulse ? "#2b0c12" : "#181016";
+      const innerTop = lowTime && pulse ? "#1a060a" : "#100a0e";
+
       ctx.save();
-      ctx.fillStyle = "rgba(10, 6, 18, 0.84)";
-      ctx.fillRect(x, y, boxW, boxH);
+      ctx.imageSmoothingEnabled = false;
 
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = lowTime ? (pulse ? "#ff3b30" : "#ff8c2b") : "#d9a441";
-      ctx.strokeRect(x + 1, y + 1, boxW - 2, boxH - 2);
+      // 1. Contorno externo chanfrado em pixel-art (#141013)
+      ctx.fillStyle = outline;
+      ctx.fillRect(x + 2 * p, y, w - 4 * p, h);
+      ctx.fillRect(x + p, y + p, w - 2 * p, h - 2 * p);
+      ctx.fillRect(x, y + 2 * p, w, h - 4 * p);
+      // Detalhe ornamental superior e inferior central
+      ctx.fillRect(cx - 5 * p, y - p, 10 * p, p);
+      ctx.fillRect(cx - 4 * p, y + h, 8 * p, p);
 
-      ctx.font = "900 17px 'Courier New', monospace";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillStyle = lowTime ? (pulse ? "#ff5252" : "#ffd166") : "#fff4d6";
-      ctx.fillText(text, cx, y + boxH * 0.5 + 1);
+      // 2. Corpo bronze/pedra da moldura (paleta idêntica às barras de vida)
+      ctx.fillStyle = frameMid;
+      ctx.fillRect(x + 2 * p, y + p, w - 4 * p, h - 2 * p);
+      ctx.fillRect(x + p, y + 2 * p, w - 2 * p, h - 4 * p);
+
+      // Bisel claro (topo e esquerda)
+      ctx.fillStyle = frameHi;
+      ctx.fillRect(x + 2 * p, y + p, w - 4 * p, p);
+      ctx.fillRect(x + p, y + 2 * p, p, h - 5 * p);
+      ctx.fillRect(cx - 4 * p, y, 8 * p, p);
+
+      // Bisel escuro (base e direita)
+      ctx.fillStyle = frameSide;
+      ctx.fillRect(x + w - 2 * p, y + 2 * p, p, h - 4 * p);
+      ctx.fillStyle = frameDark;
+      ctx.fillRect(x + 2 * p, y + h - 2 * p, w - 4 * p, p);
+      ctx.fillRect(cx - 3 * p, y + h - p, 6 * p, p);
+
+      // Rebites nos 4 cantos
+      ctx.fillStyle = frameDark;
+      ctx.fillRect(x + 2 * p, y + 2 * p, p, p);
+      ctx.fillRect(x + w - 3 * p, y + 2 * p, p, p);
+      ctx.fillRect(x + 2 * p, y + h - 3 * p, p, p);
+      ctx.fillRect(x + w - 3 * p, y + h - 3 * p, p, p);
+
+      // 3. Visor interno recuado com contorno preto
+      const ix = x + 3 * p;
+      const iy = y + 3 * p;
+      const iw = w - 6 * p;
+      const ih = h - 6 * p;
+      ctx.fillStyle = outline;
+      ctx.fillRect(ix - p, iy - p, iw + 2 * p, ih + 2 * p);
+      ctx.fillStyle = innerBg;
+      ctx.fillRect(ix, iy, iw, ih);
+      ctx.fillStyle = innerTop;
+      ctx.fillRect(ix, iy, iw, p);
+      ctx.fillStyle = lowTime ? (pulse ? "#ff5252" : "#b84a1e") : "#36262e";
+      ctx.fillRect(ix, iy + ih - p, iw, p);
+
+      // 4. Dígitos pixel-art 5x7 em escala 2x (10x14px cada)
+      const digitScale = 2;
+      const digitW = 5 * digitScale;
+      const digitH = 7 * digitScale;
+      const gap = 4;
+      const totalW = digitW * text.length + gap * (text.length - 1);
+      const startX = Math.round(cx - totalW * 0.5);
+      const startY = Math.round(iy + (ih - digitH) * 0.5);
+
+      const topColor = lowTime ? (pulse ? "#ffe3e3" : "#fff0b3") : "#fff8dc";
+      const mainColor = lowTime ? (pulse ? "#ff4d4d" : "#ffb703") : "#f2c14e";
+
+      for (let i = 0; i < text.length; i++) {
+        this._drawPixelDigit(
+          ctx,
+          text[i],
+          startX + i * (digitW + gap),
+          startY,
+          digitScale,
+          topColor,
+          mainColor,
+          "#09050a"
+        );
+      }
+
       ctx.restore();
     }
 
